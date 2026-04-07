@@ -51,6 +51,9 @@ class Game:
         
         # UI
         self.ui = UI(self.screen)
+
+        # Состояние окна справки
+        self.help_visible = False
         
         # Словарь активных анимаций: {(q, r): Animation}
         self.animations = {}
@@ -126,12 +129,23 @@ class Game:
     def _handle_left_click(self, pos: tuple):
         """
         Обработка клика ЛКМ.
-        
+
         :param pos: (x, y) позиция клика
         """
+        # Если открыта справка — проверяем закрытие
+        if self.help_visible:
+            if self.ui.is_help_close_clicked(pos):
+                self.help_visible = False
+            return
+
         # Проверяем кнопку рестарта
         if self.ui.is_restart_clicked(pos):
             self._restart_game()
+            return
+
+        # Проверяем кнопку помощи
+        if self.ui.is_help_clicked(pos):
+            self.help_visible = True
             return
         
         # Проверяем палитру
@@ -236,6 +250,10 @@ class Game:
 
         self.grid.draw(grid_surface, offset_x, offset_y, scale, self.animations)
         self.screen.blit(grid_surface, (0, 0))
+
+        # Окно справки (поверх всего)
+        if self.help_visible:
+            self.ui.draw_help_overlay()
     
     def run(self):
         """

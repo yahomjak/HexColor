@@ -18,6 +18,8 @@ from constants import (
     UI_ACCENT,
     UI_HIGHLIGHT,
     UI_BORDER,
+    UI_HELP_BG,
+    UI_OVERLAY_BG,
     UI_PANEL_HEIGHT,
     UI_PANEL_PADDING,
     PALETTE_COLORS,
@@ -124,6 +126,10 @@ class UI:
         # Кнопка рестарта
         self.restart_button_rect = pygame.Rect(0, 0, 0, 0)
         self._calculate_restart_button()
+
+        # Кнопка помощи
+        self.help_button_rect = pygame.Rect(0, 0, 0, 0)
+        self._calculate_help_button()
         
         # Слоты палитры
         self.palette_rects = []
@@ -147,6 +153,15 @@ class UI:
         x = WINDOW_WIDTH * self.scale_x - UI_PANEL_PADDING * self.scale_x - width
         y = (UI_PANEL_HEIGHT - height) / 2
         self.restart_button_rect = pygame.Rect(x, y, width, height)
+
+    def _calculate_help_button(self):
+        """Расчёт позиции кнопки помощи (слева от рестарта)."""
+        width = 40 * self.scale_x
+        height = 40 * self.scale_y
+        restart_x = self.restart_button_rect.left
+        x = restart_x - UI_PANEL_PADDING * self.scale_x - width
+        y = (UI_PANEL_HEIGHT - height) / 2
+        self.help_button_rect = pygame.Rect(x, y, width, height)
     
     def _calculate_palette_slots(self):
         """Расчёт позиций слотов палитры."""
@@ -177,6 +192,7 @@ class UI:
         
         # Пересчитываем позиции
         self._calculate_restart_button()
+        self._calculate_help_button()
         self._calculate_palette_slots()
         
         # Обновляем шрифты
@@ -263,12 +279,25 @@ class UI:
     
     def draw_restart_button(self):
         """Отрисовка кнопки рестарта."""
-        pygame.draw.rect(self.screen, UI_ACCENT, self.restart_button_rect, 
+        pygame.draw.rect(self.screen, UI_ACCENT, self.restart_button_rect,
                         border_radius=8)
-        
+
         text = self.font_medium.render("Рестарт", True, (255, 255, 255))
         text_rect = text.get_rect(center=self.restart_button_rect.center)
         self.screen.blit(text, text_rect)
+
+    def draw_help_button(self):
+        """Отрисовка кнопки помощи."""
+        pygame.draw.rect(self.screen, UI_HELP_BG, self.help_button_rect,
+                        border_radius=8)
+
+        text = self.font_large.render("?", True, (255, 255, 255))
+        text_rect = text.get_rect(center=self.help_button_rect.center)
+        self.screen.blit(text, text_rect)
+
+    def is_help_clicked(self, pos: tuple) -> bool:
+        """Проверяет, кликнута ли кнопка помощи."""
+        return self.help_button_rect.collidepoint(pos)
     
     def draw_placement_hint(self, selected_colors: list, selected_cells_count: int):
         """
@@ -328,5 +357,71 @@ class UI:
         self.draw_panel()
         self.draw_hud(score, round_num, game_over)
         self.draw_palette(selected_colors)
+        self.draw_help_button()
         self.draw_restart_button()
         self.draw_placement_hint(selected_colors, selected_cells_count)
+
+    def draw_help_overlay(self):
+        """Отрисовка модального окна справки с правилами."""
+        # Затемнённый фон
+        overlay = pygame.Surface(
+            (self.screen.get_width(), self.screen.get_height()),
+            pygame.SRCALPHA
+        )
+        overlay.fill(UI_OVERLAY_BG)
+        self.screen.blit(overlay, (0, 0))
+
+        # Панель справки
+        panel_w = min(600 * self.scale_x, self.screen.get_width() * 0.85)
+        panel_h = min(520 * self.scale_y, self.screen.get_height() * 0.85)
+        panel_x = (self.screen.get_width() - panel_w) / 2
+        panel_y = (self.screen.get_height() - panel_h) / 2
+
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_w, panel_h)
+        pygame.draw.rect(self.screen, UI_PANEL_BG, panel_rect, border_radius=12)
+        pygame.draw.rect(self.screen, UI_ACCENT, panel_rect, 3, border_radius=12)
+
+        # Заголовок
+        title = self.font_large.render("Правила игры", True, UI_TEXT_COLOR)
+        title_rect = title.get_rect(centerx=panel_rect.centerx, top=panel_y + 15 * self.scale_y)
+        self.screen.blit(title, title_rect)
+
+        # Правила
+        rules = [
+            "• В начале раунда на поле появляется 1 цветная фишка.",
+            "• Каждые 3 раунда появляется чёрная фишка (блокировка).",
+            "• Выберите 2 цвета из палитры на панели сверху.",
+            "• Кликните на 2 свободные ячейки на поле.",
+            "• Цепочка из 4+ фишек одного цвета очищается.",
+            "• Базовые цвета: 1 очко за фишку.",
+            "• Смешанные цвета: 2 очка за фишку.",
+            "• Если очистки нет — соседние базовые цвета",
+            "  смешиваются: R+Y=O, R+B=P, Y+B=G.",
+            "• Игра заканчивается, когда свободных ячеек < 2.",
+        ]
+
+        text_y = title_rect.bottom + 15 * self.scale_y
+        for line in rules:
+            text = self.font_small.render(line, True, UI_TEXT_COLOR)
+            self.screen.blit(text, (panel_x + 20 * self.scale_x, text_y))
+            text_y += 22 * self.scale_y
+
+        # Кнопка закрытия
+        close_w = 100 * self.scale_x
+        close_h = 36 * self.scale_y
+        close_x = panel_rect.centerx - close_w / 2
+        close_y = panel_rect.bottom - close_h - 15 * self.scale_y
+        close_rect = pygame.Rect(close_x, close_y, close_w, close_h)
+        pygame.draw.rect(self.screen, UI_ACCENT, close_rect, border_radius=8)
+        close_text = self.font_medium.render("Понятно", True, (255, 255, 255))
+        close_text_rect = close_text.get_rect(center=close_rect.center)
+        self.screen.blit(close_text, close_text_rect)
+
+        # Сохраняем rect кнопки закрытия для обработки клика
+        self._help_close_rect = close_rect
+
+    def is_help_close_clicked(self, pos: tuple) -> bool:
+        """Проверяет, кликнута ли кнопка закрытия справки."""
+        if hasattr(self, '_help_close_rect'):
+            return self._help_close_rect.collidepoint(pos)
+        return False
